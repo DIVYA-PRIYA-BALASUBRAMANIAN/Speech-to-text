@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Speech to Text</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen p-8">
+    <div class="max-w-2xl mx-auto">
+        <h1 class="text-4xl font-bold text-gray-800 mb-8 text-center">🎤 Speech-to-Text Demo</h1>
+        
+        <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <div class="flex gap-4 mb-6">
+                <button id="start" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-200 flex items-center justify-center gap-2">
+                    <span class="text-xl">🎙</span>
+                    Start Recording
+                </button>
+                <button id="stop" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-200 flex items-center justify-center gap-2">
+                    <span class="text-xl">🛑</span>
+                    Stop
+                </button>
+            </div>
+            
+            <div class="border-t pt-6">
+                <h2 class="text-lg font-semibold text-gray-700 mb-3">Or Upload Audio File</h2>
+                <form id="uploadForm" enctype="multipart/form-data" class="flex gap-3">
+                    <input type="file" name="audio" accept="audio/*" class="flex-1 text-sm text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer">
+                    <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-6 rounded-lg transition duration-200">
+                        Upload
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <div class="bg-white rounded-lg shadow-lg p-6">
+            <h2 class="text-lg font-semibold text-gray-700 mb-3">Output</h2>
+            <pre id="output" class="bg-gray-50 p-4 rounded-lg text-sm text-gray-800 overflow-x-auto min-h-[200px] border border-gray-200">Transcription will appear here...</pre>
+        </div>
+    </div>
+
+    <script>
+        let mediaRecorder;
+        let audioChunks = [];
+
+        document.getElementById("start").onclick = async () => {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorder = new MediaRecorder(stream);
+
+            audioChunks = [];
+            mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+
+            mediaRecorder.onstop = async () => {
+                const audioBlob = new Blob(audioChunks, { type: "audio/wav" });
+                const formData = new FormData();
+                formData.append("audio", audioBlob, "audio.wav");
+
+                const res = await fetch("/speech-to-text", {
+                    method: "POST",
+                    body: formData
+                });
+
+                document.getElementById("output").textContent = JSON.stringify(await res.json(), null, 2);
+            };
+
+            mediaRecorder.start();
+        };
+
+        document.getElementById("stop").onclick = () => {
+            mediaRecorder.stop();
+        };
+
+        document.getElementById("uploadForm").onsubmit = async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+
+            const res = await fetch("/speech-to-text", {
+                method: "POST",
+                body: formData
+            });
+
+            document.getElementById("output").textContent = JSON.stringify(
+                await res.json(), null, 2
+            );
+        };
+    </script>
+</body>
+</html>
